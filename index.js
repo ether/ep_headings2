@@ -37,6 +37,12 @@ const lineHeading = (context) => {
 
 exports.getLineHTMLForExport = async (hookName, context) => {
   const heading = lineHeading(context);
-  if (heading && !tags.includes(normalize(heading))) return;
+  if (heading && !tags.includes(normalize(heading))) {
+    // Not exported as a heading, but the line marker still has to go.
+    if (context.text.indexOf('*') === 0) {
+      context.lineContent = context.lineContent.replace('*', '');
+    }
+    return;
+  }
   return await headingsExport.getLineHTMLForExport(hookName, context);
 };

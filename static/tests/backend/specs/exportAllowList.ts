@@ -12,7 +12,8 @@ const Changeset = require('ep_etherpad-lite/static/js/Changeset');
 
 let agent: any;
 
-// Creates a pad whose first line carries heading=<value>.
+// Creates a pad whose first line carries heading=<value>. Like the editor,
+// this inserts a `*` line marker carrying the attribute; export strips it.
 const padWithHeading = async (value: string) => {
   const padID = `export_${randomString(8)}`;
   const pad = await padManager.getPad(padID, 'hello\n');
@@ -50,6 +51,7 @@ describe('ep_headings2 - crafted heading attribute in HTML export', function () 
         throw new Error(`crafted heading leaked into export: ${html}`);
       }
       if (!html.includes('hello')) throw new Error(`line text missing: ${html}`);
+      if (html.includes('*hello')) throw new Error(`line marker left in export: ${html}`);
     });
   }
 });
