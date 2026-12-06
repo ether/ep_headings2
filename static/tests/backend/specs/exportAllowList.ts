@@ -12,16 +12,36 @@ const Changeset = require('ep_etherpad-lite/static/js/Changeset');
 
 let agent: any;
 
-// Creates a pad whose first line carries heading=<value>. Like the editor,
-// this inserts a `*` line marker carrying the attribute; export strips it.
+const setHTML = async (padID: string, html: string) => {
+  const res = await agent.post('/api/1/setHTML')
+      .set('Authorization', await generateJWTToken())
+      .type('form')
+      .send({padID, html})
+      .expect(200);
+  if (res.body.code !== 0) throw new Error(`setHTML failed: ${JSON.stringify(res.body)}`);
+};
+
+// Creates a pad whose only line is "hello" with heading=<value>.
+//
+// The pad is first imported as <h2>hello</h2>, so the line is stored the way
+// the editor stores it: a "*" line-marker character that carries the line
+// attributes, followed by the visible text. Export never shows that marker.
+// For any other value, that existing marker is replaced by one carrying the
+// crafted heading value, so the line text itself is not changed.
 const padWithHeading = async (value: string) => {
   const padID = `export_${randomString(8)}`;
-  const pad = await padManager.getPad(padID, 'hello\n');
-  const authorId = 'a.exportregression';
-  const cs = Changeset.makeSplice(pad.text(), 0, 0, '*', [
-    ['author', authorId], ['lmkr', '1'], ['insertorder', 'first'], ['heading', value],
-  ], pad.pool);
-  await pad.appendRevision(cs, authorId);
+  await padManager.getPad(padID, '\n');
+  await setHTML(padID, '<html><body><h2>hello</h2></body></html>');
+  const pad = await padManager.getPad(padID);
+  if (pad.text() !== '*hello\n') throw new Error(`unexpected pad text: ${pad.text()}`);
+  if (value !== 'h2') {
+    const authorId = 'a.exportregression';
+    const cs = Changeset.makeSplice(pad.text(), 0, 1, '*', [
+      ['author', authorId], ['lmkr', '1'], ['insertorder', 'first'], ['heading', value],
+    ], pad.pool);
+    await pad.appendRevision(cs, authorId);
+    if (pad.text() !== '*hello\n') throw new Error(`unexpected pad text: ${pad.text()}`);
+  }
   return padID;
 };
 
@@ -35,19 +55,10 @@ const getHTML = async (padID: string) => {
 describe('ep_headings2 - crafted heading attribute in HTML export', function () {
   before(async function () { agent = await init(); });
 
-  it('still exports a valid heading', async function () {
-    // Built through setHTML, the same path an import takes, so the line
-    // text is exactly "hello" plus the heading line attribute.
-    const padID = `export_${randomString(8)}`;
-    await padManager.getPad(padID, '\n');
-    const res = await agent.post('/api/1/setHTML')
-        .set('Authorization', await generateJWTToken())
-        .type('form')
-        .send({padID, html: '<html><body><h2>hello</h2></body></html>'})
-        .expect(200);
-    if (res.body.code !== 0) throw new Error(`setHTML failed: ${JSON.stringify(res.body)}`);
-    const html = await getHTML(padID);
-    if (!/<h2 *>hello<\/h2>/.test(html)) throw new Error(`expected <h2>, got: ${html}`);
+  it('still exports a valid heading without the line marker', async function () {
+    const html = await getHTML(await padWithHeading('h2'));
+    if (!/<h2 *>hello<\/h2>/.test(html)) throw new Error(`expected <h2>hello</h2>, got: ${html}`);
+    if (html.includes('*hello')) throw new Error(`line marker left in export: ${html}`);
   });
 
   for (const payload of [
