@@ -36,7 +36,17 @@ describe('ep_headings2 - crafted heading attribute in HTML export', function () 
   before(async function () { agent = await init(); });
 
   it('still exports a valid heading', async function () {
-    const html = await getHTML(await padWithHeading('h2'));
+    // Built through setHTML, the same path an import takes, so the line
+    // text is exactly "hello" plus the heading line attribute.
+    const padID = `export_${randomString(8)}`;
+    await padManager.getPad(padID, '\n');
+    const res = await agent.post('/api/1/setHTML')
+        .set('Authorization', await generateJWTToken())
+        .type('form')
+        .send({padID, html: '<html><body><h2>hello</h2></body></html>'})
+        .expect(200);
+    if (res.body.code !== 0) throw new Error(`setHTML failed: ${JSON.stringify(res.body)}`);
+    const html = await getHTML(padID);
     if (!/<h2 *>hello<\/h2>/.test(html)) throw new Error(`expected <h2>, got: ${html}`);
   });
 
