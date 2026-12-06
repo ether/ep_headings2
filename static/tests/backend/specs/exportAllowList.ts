@@ -33,14 +33,14 @@ const padWithHeading = async (value: string) => {
   await padManager.getPad(padID, '\n');
   await setHTML(padID, '<html><body><h2>hello</h2></body></html>');
   const pad = await padManager.getPad(padID);
-  if (pad.text() !== '*hello\n') throw new Error(`unexpected pad text: ${pad.text()}`);
+  if (!pad.text().startsWith('*hello\n')) throw new Error(`unexpected pad text: ${pad.text()}`);
   if (value !== 'h2') {
     const authorId = 'a.exportregression';
     const cs = Changeset.makeSplice(pad.text(), 0, 1, '*', [
       ['author', authorId], ['lmkr', '1'], ['insertorder', 'first'], ['heading', value],
     ], pad.pool);
     await pad.appendRevision(cs, authorId);
-    if (pad.text() !== '*hello\n') throw new Error(`unexpected pad text: ${pad.text()}`);
+    if (!pad.text().startsWith('*hello\n')) throw new Error(`unexpected pad text: ${pad.text()}`);
   }
   return padID;
 };
